@@ -209,18 +209,40 @@ h3 {
 }
 
 .equation-input input {
-  padding: 12px;
-  font-size: 1em;
+  padding: 15px;
+  font-size: 1.1em;
   border: 2px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: all 0.3s ease;
   font-family: inherit;
+  width: 100%;
 }
 
 .equation-input input:focus {
   outline: none;
   border-color: #667eea;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* 2단계, 3단계 입력란 - 1단계와 동일한 크기 */
+.step2-input-large,
+#step2-answer,
+#step3-answer {
+  padding: 15px !important;
+  font-size: 1.1em !important;
+  border: 2px solid #e0e0e0 !important;
+  border-radius: 10px !important;
+  transition: all 0.3s ease !important;
+  font-family: inherit !important;
+  width: 100% !important;
+}
+
+.step2-input-large:focus,
+#step2-answer:focus,
+#step3-answer:focus {
+  outline: none !important;
+  border-color: #667eea !important;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1) !important;
 }
 
 .solution-input {
@@ -232,7 +254,7 @@ h3 {
 .solution-input input {
   flex: 1;
   padding: 15px;
-  font-size: 1.2em;
+  font-size: 1.1em;
   border: 2px solid #e0e0e0;
   border-radius: 10px;
   text-align: center;
@@ -775,6 +797,17 @@ h3 {
 .reason {
   color: #f57c00 !important;
   font-weight: 600;
+}
+
+/* LaTeX 수식 스타일 */
+.math-inline {
+  display: inline-block;
+  margin: 0 2px;
+}
+
+.math-inline .katex {
+  font-size: 1.1em;
+  line-height: 1.2;
 }
 
 /* 반응형 디자인 */

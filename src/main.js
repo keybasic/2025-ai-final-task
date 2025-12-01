@@ -1,5 +1,118 @@
 import './style.css'
 
+// LaTeX 렌더링 헬퍼 함수
+function renderLatex(latexString) {
+  // KaTeX가 로드되어 있으면 직접 렌더링, 없으면 플레이스홀더 반환
+  if (typeof katex !== 'undefined') {
+    try {
+      return katex.renderToString(latexString, {
+        throwOnError: false,
+        displayMode: false
+      })
+    } catch (e) {
+      console.warn('LaTeX 렌더링 오류:', e)
+      return `<span class="math-inline">\\(${latexString}\\)</span>`
+    }
+  }
+  // KaTeX가 아직 로드되지 않았으면 플레이스홀더 (자동 렌더링으로 처리)
+  return `<span class="math-inline">\\(${latexString}\\)</span>`
+}
+
+// 방정식 문자열을 LaTeX 형식으로 변환하는 함수
+function equationToLatex(equation) {
+  if (!equation) return ''
+  
+  // 방정식을 LaTeX 형식으로 변환
+  // 예: "x + y = 15" -> "x + y = 15"
+  // 예: "800x + 1200y = 15200" -> "800x + 1200y = 15200"
+  // 예: "x = 15 - y" -> "x = 15 - y"
+  
+  // 공백 제거 후 LaTeX 수식으로 변환
+  let latex = equation.trim()
+  
+  // 곱셈 표현 정리 (예: 800x -> 800x는 그대로 유지)
+  // LaTeX에서는 숫자와 변수가 붙어있어도 자동으로 곱셈으로 인식
+  
+  return latex
+}
+
+// 방정식을 HTML에 LaTeX로 렌더링
+function renderEquation(equation) {
+  if (!equation) return ''
+  const latex = equationToLatex(equation)
+  return renderLatex(latex)
+}
+
+// 미지수를 LaTeX 수식으로 변환하는 함수
+function formatVariable(variableName, letter) {
+  return renderLatex(`${letter}`)
+}
+
+// 미지수 할당을 LaTeX로 표시 (예: "사과의 개수 = x")
+function formatVariableAssignment(variableName, letter) {
+  return `${variableName} = ${renderLatex(letter)}`
+}
+
+// 방정식 해를 LaTeX로 표시 (예: "x = 7")
+function formatSolution(letter, value, unit = '') {
+  return renderLatex(`${letter} = ${value}${unit ? `\\text{${unit}}` : ''}`)
+}
+
+// 텍스트 내 수학 표현을 LaTeX로 변환하는 함수
+function convertMathInText(text) {
+  if (!text) return text
+  
+  // HTML 태그가 이미 포함되어 있으면 그대로 반환
+  if (text.includes('<span class="math-inline">')) {
+    return text
+  }
+  
+  let result = text
+  
+  // 단계별로 변환하여 중복 변환 방지
+  // 1단계: 방정식 전체 변환 (가장 긴 패턴부터)
+  const equationPatterns = [
+    /\d+[xy]\s*[+\-]\s*\d+[xy]\s*=\s*\d+/g,  // "800x + 1200y = 15200"
+    /[xy]\s*[+\-]\s*[xy]\s*=\s*\d+/g,         // "x + y = 15"
+    /[xy]\s*=\s*\d+\s*[+\-]\s*[xy]/g,         // "x = 15 - y"
+    /[xy]\s*=\s*[xy]\s*[+\-]\s*\d+/g,         // "x = y + 5"
+    /[xy]\s*=\s*\d+/g                          // "y = 8"
+  ]
+  
+  equationPatterns.forEach(pattern => {
+    result = result.replace(pattern, (match) => {
+      const cleaned = match.replace(/\s+/g, '').replace(/\*/g, '')
+      return `<span class="math-inline">${renderLatex(cleaned)}</span>`
+    })
+  })
+  
+  // 2단계: 계수가 있는 변수 (곱셈 기호 포함)
+  result = result.replace(/(\d+)\s*\*\s*([xy])/g, (match, coeff, variable) => {
+    if (!match.includes('<span')) {
+      return `<span class="math-inline">${renderLatex(coeff + variable)}</span>`
+    }
+    return match
+  })
+  
+  // 3단계: 계수가 있는 변수 (곱셈 기호 없음)
+  result = result.replace(/\b(\d+)([xy])\b/g, (match, coeff, variable) => {
+    if (!match.includes('<span')) {
+      return `<span class="math-inline">${renderLatex(coeff + variable)}</span>`
+    }
+    return match
+  })
+  
+  // 4단계: 단순 변수 (한글 조사와 함께)
+  result = result.replace(/\b([xy])([개를로가이을와과에의])/g, (match, variable, particle) => {
+    if (!match.includes('<span')) {
+      return `<span class="math-inline">${renderLatex(variable)}</span>${particle}`
+    }
+    return match
+  })
+  
+  return result
+}
+
 // OpenAI API 설정
 const OPENAI_API_KEY = import.meta.env.VITE_OPENAI_API_KEY
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions'
@@ -454,6 +567,7 @@ function updateApp() {
   if (currentState.showConcept) {
     app.innerHTML = renderConceptExplanation(currentState.showConcept)
     attachEventListeners()
+    renderKaTeX()
     return
   }
   
@@ -479,6 +593,29 @@ function updateApp() {
   }
   
   attachEventListeners()
+  renderKaTeX()
+}
+
+// KaTeX 자동 렌더링 함수
+function renderKaTeX() {
+  // KaTeX가 로드되었는지 확인
+  if (typeof renderMathInElement !== 'undefined') {
+    const app = document.querySelector('#app')
+    if (app) {
+      // 약간의 지연을 두어 DOM이 완전히 업데이트된 후 렌더링
+      setTimeout(() => {
+        renderMathInElement(app, {
+          delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '\\(', right: '\\)', display: false}
+          ],
+          throwOnError: false
+        })
+      }, 10)
+    }
+  }
 }
 
 // 렌더링 함수들
@@ -515,7 +652,7 @@ function renderStep1(problem) {
         <h2>1단계: 미지수 찾기</h2>
         <p class="problem-text">${problem.question}</p>
         <div class="instruction">
-          <p>💡 <strong>미지수란?</strong> 아직 값을 모르는 수를 문자(보통 x, y)로 나타낸 거예요.</p>
+          <p>💡 <strong>미지수란?</strong> 아직 값을 모르는 수를 문자(보통 <span class="math-inline">${renderLatex('x')}</span>, <span class="math-inline">${renderLatex('y')}</span>)로 나타낸 거예요.</p>
           <button class="btn-link" data-action="ask-concept" data-concept="미지수">미지수에 대해 더 알아보기</button>
         </div>
         <div class="input-section">
@@ -559,7 +696,7 @@ function renderStep2(problem) {
           <h2>2단계: 최종 식 만들기</h2>
           <p class="problem-text">${problem.question}</p>
           <div class="variables-display">
-            <p>✓ 미지수: ${userVars[0]} = x, ${userVars[1]} = y</p>
+            <p>✓ 미지수: ${userVars[0]} = <span class="math-inline">${renderLatex('x')}</span>, ${userVars[1]} = <span class="math-inline">${renderLatex('y')}</span></p>
           </div>
           <div class="instruction">
             <p>💡 단계별로 생각한 내용을 바탕으로 두 개의 최종 식을 만들어보세요!</p>
@@ -611,14 +748,14 @@ function renderStep2(problem) {
         <h2>2단계: 식 만들기 - 단계별 생각해보기</h2>
         <p class="problem-text">${problem.question}</p>
         <div class="variables-display">
-          <p>✓ 미지수: ${userVars[0]} = x, ${userVars[1]} = y</p>
+          <p>✓ 미지수: ${userVars[0]} = <span class="math-inline">${renderLatex('x')}</span>, ${userVars[1]} = <span class="math-inline">${renderLatex('y')}</span></p>
         </div>
         
         <div class="guided-question-card">
           <div class="question-number">질문 ${currentSubStep + 1}/${guidedQuestions.length}</div>
-          <p class="guided-question">${currentQuestion.question}</p>
+          <p class="guided-question">${convertMathInText(currentQuestion.question)}</p>
           <div class="input-section">
-            <input type="text" id="step2-answer" placeholder="답을 입력하세요 (예: 800x, x + y = 15)" value="${step2Answers[currentSubStep] || ''}" 
+            <input type="text" id="step2-answer" class="step2-input-large" placeholder="답을 입력하세요 (예: 800x, x + y = 15)" value="${step2Answers[currentSubStep] || ''}" 
                    onkeypress="if(event.key==='Enter') document.querySelector('[data-action=check-step2-sub]').click()">
           </div>
           <div style="display: flex; gap: 10px; margin-top: 15px;">
@@ -627,8 +764,8 @@ function renderStep2(problem) {
           </div>
           ${(step2Answers[currentSubStep] && currentState.step2AnswersShown?.[currentSubStep]) ? `
             <div class="answer-explanation">
-              <p><strong>정답:</strong> ${currentQuestion.answer}</p>
-              <p>${currentQuestion.explanation}</p>
+              <p><strong>정답:</strong> <span class="math-inline">${renderEquation(currentQuestion.answer)}</span></p>
+              <p>${convertMathInText(currentQuestion.explanation)}</p>
             </div>
           ` : ''}
         </div>
@@ -663,8 +800,8 @@ function renderStep3(problem) {
           <h2>3단계: 풀이 방법 선택</h2>
           <p class="problem-text">${problem.question}</p>
           <div class="equations-display">
-            <p>✓ ${userEqs[0]?.desc || problem.equations[0].description}: <strong>${userEqs[0]?.eq || problem.equations[0].equation}</strong></p>
-            <p>✓ ${userEqs[1]?.desc || problem.equations[1].description}: <strong>${userEqs[1]?.eq || problem.equations[1].equation}</strong></p>
+            <p>✓ ${userEqs[0]?.desc || problem.equations[0].description}: <strong><span class="math-inline">${renderEquation(userEqs[0]?.eq || problem.equations[0].equation)}</span></strong></p>
+            <p>✓ ${userEqs[1]?.desc || problem.equations[1].description}: <strong><span class="math-inline">${renderEquation(userEqs[1]?.eq || problem.equations[1].equation)}</span></strong></p>
           </div>
           <div class="instruction">
             <p>💡 연립방정식을 풀 수 있는 방법이 두 가지 있어요! 어떤 방법이 더 적합할까요?</p>
@@ -784,8 +921,8 @@ function renderStep3(problem) {
           <h2>3단계: 최종 답 입력</h2>
           <p class="problem-text">${problem.question}</p>
           <div class="equations-display">
-            <p>✓ ${userEqs[0]?.desc || ''}: ${userEqs[0]?.eq || ''}</p>
-            <p>✓ ${userEqs[1]?.desc || ''}: ${userEqs[1]?.eq || ''}</p>
+            <p>✓ ${userEqs[0]?.desc || ''}: <span class="math-inline">${renderEquation(userEqs[0]?.eq || '')}</span></p>
+            <p>✓ ${userEqs[1]?.desc || ''}: <span class="math-inline">${renderEquation(userEqs[1]?.eq || '')}</span></p>
           </div>
           <div class="instruction">
             <p>💡 단계별로 계산한 결과를 바탕으로 x와 y 값을 구하세요!</p>
@@ -829,15 +966,15 @@ function renderStep3(problem) {
         ${method.name === '가감법' && step3SubStep > 0 && step3Answers[step3SubStep - 1] ? `
         <div class="previous-step-equation" style="margin: 20px 0; padding: 15px; background: #f0f4ff; border-radius: 8px; border-left: 4px solid #667eea;">
           <p style="margin: 0; font-weight: bold; color: #667eea; margin-bottom: 8px;">📝 이전 단계에서 변형한 식:</p>
-          <p style="margin: 0; font-size: 1.1em;"><strong>${step3Answers[step3SubStep - 1]}</strong></p>
+          <p style="margin: 0; font-size: 1.1em;"><strong><span class="math-inline">${renderEquation(step3Answers[step3SubStep - 1])}</span></strong></p>
         </div>
         ` : ''}
         
         <div class="guided-question-card">
           <div class="question-number">단계 ${step3SubStep + 1}/${method.steps.length}</div>
-          <p class="guided-question">${currentStep.question}</p>
+          <p class="guided-question">${convertMathInText(currentStep.question)}</p>
           <div class="input-section">
-            <input type="text" id="step3-answer" placeholder="답을 입력하세요 (예: x = 15 - y)" value="${step3Answers[step3SubStep] || ''}"
+            <input type="text" id="step3-answer" class="step2-input-large" placeholder="답을 입력하세요 (예: x = 15 - y)" value="${step3Answers[step3SubStep] || ''}"
                    onkeypress="if(event.key==='Enter') document.querySelector('[data-action=check-step3-sub]').click()">
           </div>
           <div style="display: flex; gap: 10px; margin-top: 15px;">
@@ -846,8 +983,8 @@ function renderStep3(problem) {
           </div>
           ${step3Answers[step3SubStep] ? `
             <div class="answer-explanation">
-              <p><strong>정답:</strong> ${currentStep.answer}</p>
-              <p>${currentStep.explanation}</p>
+              <p><strong>정답:</strong> <span class="math-inline">${renderEquation(currentStep.answer)}</span></p>
+              <p>${convertMathInText(currentStep.explanation)}</p>
             </div>
           ` : ''}
         </div>
@@ -908,8 +1045,8 @@ function renderStep4(problem) {
         <div class="summary-section">
           <h3 class="section-title">📌 미지수 설정</h3>
           <div class="section-content">
-            <p><strong>${userVars[0]}</strong>를 <strong>x</strong>로,</p>
-            <p><strong>${userVars[1]}</strong>를 <strong>y</strong>로 놓았습니다.</p>
+            <p><strong>${userVars[0]}</strong>를 <strong><span class="math-inline">${renderLatex('x')}</span></strong>로,</p>
+            <p><strong>${userVars[1]}</strong>를 <strong><span class="math-inline">${renderLatex('y')}</span></strong>로 놓았습니다.</p>
           </div>
         </div>
         
@@ -918,8 +1055,8 @@ function renderStep4(problem) {
           <h3 class="section-title">📐 연립방정식</h3>
           <div class="section-content">
             <div class="equation-display">
-              <p>${userEqs[0]?.desc || problem.equations[0].description}: <strong>${userEqs[0]?.eq || problem.equations[0].equation}</strong></p>
-              <p>${userEqs[1]?.desc || problem.equations[1].description}: <strong>${userEqs[1]?.eq || problem.equations[1].equation}</strong></p>
+              <p>${userEqs[0]?.desc || problem.equations[0].description}: <strong><span class="math-inline">${renderEquation(userEqs[0]?.eq || problem.equations[0].equation)}</span></strong></p>
+              <p>${userEqs[1]?.desc || problem.equations[1].description}: <strong><span class="math-inline">${renderEquation(userEqs[1]?.eq || problem.equations[1].equation)}</span></strong></p>
             </div>
           </div>
         </div>
@@ -938,8 +1075,8 @@ function renderStep4(problem) {
         <div class="final-answer-section">
           <h3 class="section-title">✅ 최종 답</h3>
           <div class="final-answer">
-            <p><strong>${userVars[0]}: x = ${solution.x}${userVars[0].includes('개수') || userVars[0].includes('개') ? '개' : userVars[0].includes('가격') || userVars[0].includes('원') ? '원' : ''}</strong></p>
-            <p><strong>${userVars[1]}: y = ${solution.y}${userVars[1].includes('개수') || userVars[1].includes('개') ? '개' : userVars[1].includes('가격') || userVars[1].includes('원') ? '원' : ''}</strong></p>
+            <p><strong>${userVars[0]}: <span class="math-inline">${renderLatex(`x = ${solution.x}`)}</span>${userVars[0].includes('개수') || userVars[0].includes('개') ? '개' : userVars[0].includes('가격') || userVars[0].includes('원') ? '원' : ''}</strong></p>
+            <p><strong>${userVars[1]}: <span class="math-inline">${renderLatex(`y = ${solution.y}`)}</span>${userVars[1].includes('개수') || userVars[1].includes('개') ? '개' : userVars[1].includes('가격') || userVars[1].includes('원') ? '원' : ''}</strong></p>
           </div>
           <div class="feedback positive">
             <p>🎉 정말 잘했어요! 단계별로 차근차근 풀어서 답을 찾았네요!</p>
@@ -979,7 +1116,7 @@ function renderConceptExplanation(concept) {
       <div class="concept-card">
         <h1>📖 개념 설명: ${concept}</h1>
         <div class="concept-content">
-          <p>${explanation}</p>
+          <p>${convertMathInText(explanation)}</p>
         </div>
         <button class="btn btn-primary" data-action="back-to-problem">문제로 돌아가기</button>
       </div>
@@ -1073,7 +1210,7 @@ function renderHelpStep2(problem) {
         
         <div class="help-guide">
           <p class="help-question">📝 미지수 확인</p>
-          <p>현재 설정한 미지수: <strong>${userVars[0]} = x</strong>, <strong>${userVars[1]} = y</strong></p>
+          <p>현재 설정한 미지수: <strong>${userVars[0]} = <span class="math-inline">${renderLatex('x')}</span></strong>, <strong>${userVars[1]} = <span class="math-inline">${renderLatex('y')}</span></strong></p>
           <p>이 x와 y를 이용해서 식을 만들어보세요!</p>
         </div>
         
@@ -1877,28 +2014,42 @@ function checkStep3Sub(problem) {
         { method: method.name, explanation: currentStep.explanation }
       ).then(aiFeedback => {
         if (aiFeedback) {
-          showFeedback(aiFeedback, 'success')
+          // 긴 AI 피드백은 모달 형식으로 표시하고, 닫힐 때까지 다음 단계로 넘어가지 않음
+          const proceedToNext = () => {
+            // 다음 단계로
+            if (step3SubStep < method.steps.length - 1) {
+              currentState.step3SubStep = step3SubStep + 1
+              updateApp()
+            } else {
+              // 마지막 단계면 최종 답 입력 화면으로
+              currentState.step3SubStep = method.steps.length
+              updateApp()
+            }
+          }
+          showDetailedFeedback(aiFeedback, 'success', proceedToNext)
         } else {
           showFeedback(feedbackMsg, 'success')
+          // 다음 단계로
+          if (step3SubStep < method.steps.length - 1) {
+            currentState.step3SubStep = step3SubStep + 1
+            setTimeout(() => updateApp(), 1000)
+          } else {
+            currentState.step3SubStep = method.steps.length
+            setTimeout(() => updateApp(), 1500)
+          }
         }
       })
-    }
-    
-    // 다음 단계로
-    if (step3SubStep < method.steps.length - 1) {
-      currentState.step3SubStep = step3SubStep + 1
-      if (!useAIFeedback) {
-        showFeedback(feedbackMsg, 'success')
-      }
-      setTimeout(() => updateApp(), useAIFeedback ? 2000 : 1000)
     } else {
-      // 마지막 단계면 최종 답 입력 화면으로
-      currentState.step3SubStep = method.steps.length
-      const finalMsg = '훌륭해요! 🎉 이제 최종 답을 입력해볼까요?'
-      if (!useAIFeedback) {
-        showFeedback(finalMsg, 'success')
+      // AI 피드백 없을 때는 기본 동작
+      showFeedback(feedbackMsg, 'success')
+      // 다음 단계로
+      if (step3SubStep < method.steps.length - 1) {
+        currentState.step3SubStep = step3SubStep + 1
+        setTimeout(() => updateApp(), 1000)
+      } else {
+        currentState.step3SubStep = method.steps.length
+        setTimeout(() => updateApp(), 1500)
       }
-      setTimeout(() => updateApp(), useAIFeedback ? 2500 : 1500)
     }
   } else {
     // 틀렸을 때 피드백
@@ -2460,7 +2611,7 @@ function showFeedback(message, type) {
   }, 5000)
 }
 
-function showDetailedFeedback(message, type) {
+function showDetailedFeedback(message, type, onClose = null) {
   // 상세한 피드백을 모달 형식으로 표시
   const feedbackModal = document.createElement('div')
   feedbackModal.className = 'detailed-feedback-modal'
@@ -2484,8 +2635,8 @@ function showDetailedFeedback(message, type) {
     background: white;
     padding: 30px;
     border-radius: 15px;
-    max-width: 600px;
-    max-height: 80vh;
+    max-width: 700px;
+    max-height: 85vh;
     overflow-y: auto;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
     animation: slideUp 0.3s ease;
@@ -2516,9 +2667,12 @@ function showDetailedFeedback(message, type) {
       line-height: 1.8;
       color: #333;
       font-size: 1.05em;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding-right: 10px;
     ">${message}</div>
     <div style="margin-top: 25px; text-align: right;">
-      <button class="btn btn-primary" style="
+      <button class="btn btn-primary feedback-ok-btn" style="
         padding: 12px 25px;
         background: ${type === 'success' ? '#4caf50' : '#667eea'};
         color: white;
@@ -2536,10 +2690,16 @@ function showDetailedFeedback(message, type) {
   
   // 닫기 버튼 이벤트
   const closeBtn = feedbackContent.querySelector('.feedback-close-btn')
-  const okBtn = feedbackContent.querySelector('button.btn')
+  const okBtn = feedbackContent.querySelector('.feedback-ok-btn')
   const closeModal = () => {
     feedbackModal.style.animation = 'fadeOut 0.3s ease'
-    setTimeout(() => feedbackModal.remove(), 300)
+    setTimeout(() => {
+      feedbackModal.remove()
+      // 콜백 함수가 있으면 실행 (다음 단계로 진행 등)
+      if (onClose && typeof onClose === 'function') {
+        onClose()
+      }
+    }, 300)
   }
   
   closeBtn.addEventListener('click', closeModal)
@@ -2548,12 +2708,28 @@ function showDetailedFeedback(message, type) {
     if (e.target === feedbackModal) closeModal()
   })
   
-  // 10초 후 자동 닫기 (선택사항)
-  setTimeout(closeModal, 10000)
+  // 자동 닫기 제거 - 사용자가 직접 닫을 때까지 표시
+}
+
+// KaTeX 초기화 및 자동 렌더링 설정
+function initKaTeX() {
+  // KaTeX가 로드될 때까지 대기
+  if (typeof katex !== 'undefined' && typeof renderMathInElement !== 'undefined') {
+    // DOM이 준비되면 초기 렌더링
+    renderKaTeX()
+  } else {
+    // KaTeX가 아직 로드되지 않았으면 대기
+    window.addEventListener('load', () => {
+      if (typeof katex !== 'undefined' && typeof renderMathInElement !== 'undefined') {
+        renderKaTeX()
+      }
+    })
+  }
 }
 
 // 초기화
 updateApp()
+initKaTeX()
 
 // CSS 애니메이션 추가
 const style = document.createElement('style')
