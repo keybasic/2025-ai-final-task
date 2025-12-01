@@ -622,7 +622,7 @@ function renderKaTeX() {
 function renderIntro(problem) {
   return `
     <div class="container">
-      <h1>📚 연립방정식 활용 문제 연습</h1>
+      <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
       <div class="problem-card">
         <h2>문제 ${problem.id}</h2>
         <p class="problem-text">${problem.question}</p>
@@ -641,7 +641,7 @@ function renderStep1(problem) {
   const userVars = currentState.userAnswers.variables || []
   return `
     <div class="container">
-      <h1>📚 연립방정식 활용 문제 연습</h1>
+      <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
       <div class="progress-bar">
         <div class="progress-step active">1단계</div>
         <div class="progress-step">2단계</div>
@@ -685,7 +685,7 @@ function renderStep2(problem) {
   if (currentSubStep >= guidedQuestions.length) {
     return `
       <div class="container">
-        <h1>📚 연립방정식 활용 문제 연습</h1>
+        <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
         <div class="progress-bar">
           <div class="progress-step completed">1단계</div>
           <div class="progress-step active">2단계</div>
@@ -737,7 +737,7 @@ function renderStep2(problem) {
   
   return `
     <div class="container">
-      <h1>📚 연립방정식 활용 문제 연습</h1>
+      <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
       <div class="progress-bar">
         <div class="progress-step completed">1단계</div>
         <div class="progress-step active">2단계 (${currentSubStep + 1}/${guidedQuestions.length})</div>
@@ -789,7 +789,7 @@ function renderStep3(problem) {
   if (selectedMethod === null || selectedMethod === undefined) {
     return `
       <div class="container">
-        <h1>📚 연립방정식 활용 문제 연습</h1>
+        <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
         <div class="progress-bar">
           <div class="progress-step completed">1단계</div>
           <div class="progress-step completed">2단계</div>
@@ -841,7 +841,7 @@ function renderStep3(problem) {
     console.error('renderStep3: methods가 없습니다.', { problem, methods })
     return `
       <div class="container">
-        <h1>📚 연립방정식 활용 문제 연습</h1>
+        <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
         <div class="problem-card">
           <h2>오류</h2>
           <p>풀이 방법 정보를 찾을 수 없습니다. 페이지를 새로고침해주세요.</p>
@@ -888,7 +888,7 @@ function renderStep3(problem) {
     })
     return `
       <div class="container">
-        <h1>📚 연립방정식 활용 문제 연습</h1>
+        <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
         <div class="problem-card">
           <h2>오류</h2>
           <p>풀이 단계 정보를 찾을 수 없습니다. 페이지를 새로고침해주세요.</p>
@@ -910,7 +910,7 @@ function renderStep3(problem) {
     // 모든 단계 완료 - 최종 답 입력
     return `
       <div class="container">
-        <h1>📚 연립방정식 활용 문제 연습</h1>
+        <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
         <div class="progress-bar">
           <div class="progress-step completed">1단계</div>
           <div class="progress-step completed">2단계</div>
@@ -948,7 +948,7 @@ function renderStep3(problem) {
   // 단계별 풀이 화면
   return `
     <div class="container">
-      <h1>📚 연립방정식 활용 문제 연습</h1>
+      <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
       <div class="progress-bar">
         <div class="progress-step completed">1단계</div>
         <div class="progress-step completed">2단계</div>
@@ -1030,7 +1030,7 @@ function renderStep4(problem) {
   
   return `
     <div class="container">
-      <h1>📚 연립방정식 활용 문제 연습</h1>
+      <h1>💪✨ 할수있다! 연립방정식의 활용</h1>
       <div class="progress-bar">
         <div class="progress-step completed">1단계</div>
         <div class="progress-step completed">2단계</div>
